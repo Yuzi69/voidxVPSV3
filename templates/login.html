@@ -1,0 +1,30 @@
+{% extends "base.html" %}{% block c %}
+<div class="hero fade"><h1>Simple, Reliable &amp; <span class="grad">Always On.</span></h1><p class="mut">Host Python bots and web tools in one place.</p></div>
+{% if warn %}<div class="card narrow warn fade">{{ warn }}</div>{% endif %}
+<form class="card narrow fade d2{{ ' shake' if err }}" method="post" id="f" novalidate>
+<div class="seg"><a href="/login" class="{{ 'on' if mode=='login' }}">Login</a>{% if reg %}<a href="/register" class="{{ 'on' if mode=='register' }}">Register</a>{% endif %}</div>
+{% if err %}<div class="err" id="err">{{ err }}</div>{% else %}<div class="err" id="err" hidden></div>{% endif %}
+<label>Username</label>
+<input name="username" required autocomplete="username" maxlength="24" autocapitalize="none" spellcheck="false">
+<label>Password</label>
+<div class="pwb"><input class="pw" id="p1" name="password" type="password" required autocomplete="{{ 'new-password' if mode=='register' else 'current-password' }}"><button type="button" class="eye" aria-label="Show password"></button></div>
+{% if mode=="register" %}
+<div class="meter"><i id="mt"></i></div>
+<label>Confirm password</label>
+<div class="pwb"><input class="pw" id="p2" name="confirm" type="password" required autocomplete="new-password"><button type="button" class="eye" aria-label="Show password"></button></div>
+<small id="mm"></small>
+{% endif %}
+<button class="btn" id="sb" type="submit">{{ "Create account" if mode=="register" else "Login" }}</button>
+</form>{% endblock %}
+{% block s %}<script>
+const OPEN='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+SHUT='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.9 17.9A10.9 10.9 0 0 1 12 19C5 19 1 12 1 12a18 18 0 0 1 5.1-5.9M9.9 4.2A10.5 10.5 0 0 1 12 4c7 0 11 8 11 8a18 18 0 0 1-2.2 3.2M1 1l22 22"/></svg>';
+$$(".eye").forEach(b=>{b.innerHTML=OPEN;b.onclick=()=>{const i=b.previousElementSibling,h=i.type=="password";i.type=h?"text":"password";b.innerHTML=h?SHUT:OPEN;b.setAttribute("aria-label",h?"Hide password":"Show password")}});
+const err=m=>{const e=$("#err");e.textContent=m;e.hidden=false;$("#f").classList.remove("shake");void $("#f").offsetWidth;$("#f").classList.add("shake")};
+const p1=$("#p1"),p2=$("#p2");
+if(p2){p1.oninput=()=>{const v=p1.value;let s=0;if(v.length>=6)s++;if(v.length>=10)s++;if(/[A-Z]/.test(v)&&/[a-z]/.test(v))s++;if(/\d/.test(v)&&/[^A-Za-z0-9]/.test(v))s++;const m=$("#mt");m.style.width=s*25+"%";m.style.background=["#e0313b","#e0313b","#e5a50a","#22d37f","#22d37f"][s]};
+p2.oninput=()=>{const m=$("#mm");if(!p2.value){m.textContent="";return}const ok=p1.value==p2.value;m.textContent=ok?"Passwords match":"Passwords do not match";m.className=ok?"ok":"red"}}
+$("#f").onsubmit=e=>{const u=$("[name=username]").value.trim();if(!u||!p1.value){e.preventDefault();return err("Fill in all fields")}
+if(p2){if(!/^[A-Za-z0-9_]{3,24}$/.test(u)){e.preventDefault();return err("Username: 3-24 letters, numbers or underscore")}if(p1.value.length<6){e.preventDefault();return err("Password must be at least 6 characters")}if(p1.value!=p2.value){e.preventDefault();return err("Passwords do not match")}}
+$("#sb").disabled=true;$("#sb").textContent="Please wait..."};
+</script>{% endblock %}

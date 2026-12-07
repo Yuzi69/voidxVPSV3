@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% block c %}
+<div class="row"><h2>Your Projects</h2><button class="btn ghost" onclick="$('#dlg').showModal()">CREATE</button></div>
+<div id="list"></div>
+<dialog id="dlg"><form class="card" onsubmit="create(event)"><h3>New project</h3>
+<label>Name</label><input id="nm" placeholder="My bot" maxlength="40">
+<label>Project (.zip, 15 MB max)</label><input id="fl" type="file" accept=".zip" required>
+<div class="row"><button type="button" class="btn ghost" onclick="$('#dlg').close()">Cancel</button><button class="btn" id="go">Deploy</button></div></form></dialog>
+{% endblock %}{% block s %}<script>
+async function load(){try{const d=await api("/api/projects");$("#list").innerHTML=d.length?d.map(p=>`<a class="card proj" href="/project/${p.id}"><div class="row"><small class="mut">PYTHON</small><b class="${p.running?'ok':'mut'}">${p.installing?'INSTALLING':p.running?'RUNNING':'STOPPED'}</b></div><h3>${p.name.replace(/</g,"&lt;")}</h3></a>`).join(""):'<p class="mut">No projects yet.</p>'}catch(e){}}
+async function create(e){e.preventDefault();const f=new FormData();f.append("name",$("#nm").value);f.append("file",$("#fl").files[0]);$("#go").disabled=true;
+try{const d=await api("/api/projects",{method:"POST",body:f});location="/project/"+d.id}catch(x){toast(x.message);$("#go").disabled=false}}
+load();setInterval(load,5000);</script>{% endblock %}

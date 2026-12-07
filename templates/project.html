@@ -1,0 +1,38 @@
+{% extends "base.html" %}{% block c %}
+<div class="row"><h2><span id="nm">...</span> <small id="st" class="mut"></small></h2>
+<div class="acts"><button class="btn sm" onclick="act('start')">Start</button><button class="btn sm ghost" onclick="act('restart')">Restart</button><button class="btn sm ghost" onclick="act('stop')">Stop</button></div></div>
+<div class="tabs"><button data-t="overview" class="on">Overview</button><button data-t="manage">Manage</button><button data-t="files">Files</button><button data-t="deploy">Deploy</button></div>
+<section id="overview" class="tab"><div class="card"><h4>CONSOLE</h4><pre id="log"></pre><p class="mut" id="url"></p></div></section>
+<section id="manage" class="tab" hidden>
+<div class="card"><h4>START COMMAND</h4><div class="row g"><input id="cmd"><button class="btn sm" onclick="saveCmd()">Save</button></div></div>
+<div class="card"><h4>PACKAGES</h4><div id="pk" class="chips"></div><div class="row g"><input id="np" placeholder="package or package==version"><button class="btn sm" onclick="addPkg()">Add</button></div></div>
+<div class="card"><h4>USAGE</h4><p class="mut"><span class="p">CPU</span> <span class="b">RAM</span> scale 0-<span id="mx"></span></p><canvas id="chart"></canvas></div>
+<div class="card"><h4>DANGER</h4><button class="btn sm red" onclick="del()">Delete project</button></div></section>
+<section id="files" class="tab" hidden><div class="card"><div class="row g"><span id="crumb" class="mut"></span><button class="btn sm ghost" onclick="newFile()">New file</button></div><div id="fl"></div>
+<div id="ed" hidden><h4 id="fn"></h4><textarea id="tx" spellcheck="false"></textarea><div class="row g"><button class="btn sm" onclick="saveFile()">Save</button><button class="btn sm red" onclick="delFile()">Delete</button></div></div></div></section>
+<section id="deploy" class="tab" hidden><div class="card"><h4>REDEPLOY</h4><p class="mut">Upload a new .zip (15 MB max). Existing files are replaced.</p><input id="zf" type="file" accept=".zip"><button class="btn" onclick="redeploy()">Deploy</button></div></section>
+{% endblock %}{% block s %}<script>
+const PID="{{ pid }}",U="/api/p/"+PID;let dir="",cur="",lastLog="";
+$$(".tabs button").forEach(b=>b.onclick=()=>{$$(".tabs button").forEach(x=>x.classList.toggle("on",x==b));$$(".tab").forEach(s=>s.hidden=s.id!=b.dataset.t);if(b.dataset.t=="files")ls("")});
+const act=async a=>{try{await post(U+"/"+a);toast("Done");refresh()}catch(e){toast(e.message)}};
+async function refresh(){try{const d=await api(U+"/status");$("#nm").textContent=d.name;const s=$("#st");s.textContent=d.installing?"INSTALLING":d.running?"RUNNING":"STOPPED";s.className=d.running?"ok":"mut";
+if(d.log!=lastLog){const l=$("#log"),n=l.scrollTop+l.clientHeight>=l.scrollHeight-40;l.textContent=d.log||"Starting...";lastLog=d.log;if(n)l.scrollTop=l.scrollHeight}
+if(document.activeElement!=$("#cmd"))$("#cmd").value=d.cmd;
+$("#pk").innerHTML=d.packages.map(x=>`<span class="chip">${x.replace(/</g,"&lt;")} <a onclick="rmPkg('${x.replace(/'/g,"")}')">x</a></span>`).join("");
+$("#url").innerHTML=d.running?`Web apps should listen on the PORT environment variable. Public URL: <a href="/run/${PID}/" target="_blank">${location.origin}/run/${PID}/</a>`:"";
+if(!$("#manage").hidden)chart(d.hist)}catch(e){}}
+function chart(h){const c=$("#chart"),x=c.getContext("2d"),W=c.width=c.clientWidth*2,H=c.height=300;x.clearRect(0,0,W,H);x.strokeStyle="#222";for(let i=0;i<=4;i++){x.beginPath();x.moveTo(0,i*H/4);x.lineTo(W,i*H/4);x.stroke()}
+const mx=Math.max(10,...h.flat());[[0,"#bc2d93"],[1,"#3b82f6"]].forEach(([k,col])=>{x.strokeStyle=col;x.lineWidth=3;x.beginPath();h.forEach((p,i)=>{const px=i*W/59,py=H-p[k]/mx*(H-10)-5;i?x.lineTo(px,py):x.moveTo(px,py)});x.stroke()});$("#mx").textContent=Math.ceil(mx)+"%"}
+const saveCmd=()=>post(U+"/cmd",{cmd:$("#cmd").value}).then(()=>toast("Saved. Restart to apply."));
+const addPkg=()=>{const v=$("#np").value.trim();if(v)post(U+"/pkg",{name:v}).then(()=>{$("#np").value="";toast("Installing");refresh()}).catch(e=>toast(e.message))};
+const rmPkg=n=>post(U+"/unpkg",{name:n}).then(refresh);
+const del=()=>{if(confirm("Delete this project and all its files?"))post(U+"/delete").then(()=>location="/dashboard")};
+async function redeploy(){const f=$("#zf").files[0];if(!f)return toast("Choose a zip");const d=new FormData();d.append("file",f);try{await api(U+"/deploy",{method:"POST",body:d});toast("Deploying");$$(".tabs button")[0].click()}catch(e){toast(e.message)}}
+async function ls(p){dir=p;$("#ed").hidden=true;$("#fl").hidden=false;$("#crumb").textContent="/"+p;try{const d=await api(U+"/files?path="+encodeURIComponent(p));
+$("#fl").innerHTML=(p?`<div class="fi" onclick="ls('${p.split("/").slice(0,-1).join("/")}')">..</div>`:"")+d.map(f=>`<div class="fi" data-n="${f.name.replace(/"/g,"")}" data-d="${f.dir}">${f.dir?"[dir] ":""}${f.name.replace(/</g,"&lt;")}<small class="mut">${f.dir?"":f.size+" B"}</small></div>`).join("");
+$$("#fl .fi[data-n]").forEach(e=>e.onclick=()=>{const q=(dir?dir+"/":"")+e.dataset.n;e.dataset.d=="true"?ls(q):open_(q)})}catch(e){toast(e.message)}}
+async function open_(q){try{const d=await api(U+"/file?path="+encodeURIComponent(q));cur=q;$("#fl").hidden=true;$("#ed").hidden=false;$("#fn").textContent=q;$("#tx").value=d.content}catch(e){toast(e.message)}}
+const saveFile=()=>api(U+"/file",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({path:cur,content:$("#tx").value})}).then(()=>toast("Saved"));
+const delFile=()=>{if(confirm("Delete "+cur+"?"))api(U+"/file?path="+encodeURIComponent(cur),{method:"DELETE"}).then(()=>ls(dir))};
+const newFile=()=>{const n=prompt("File name");if(n){cur=(dir?dir+"/":"")+n;$("#fl").hidden=true;$("#ed").hidden=false;$("#fn").textContent=cur;$("#tx").value=""}};
+refresh();setInterval(refresh,3000);</script>{% endblock %}
